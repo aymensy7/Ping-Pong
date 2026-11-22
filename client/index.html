@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0d13"><title>RALLY — Enter the arena.</title>
+  <meta name="description" content="Two players. One arena. Real-time competitive Pong.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Rally home"><span class="brand-mark" aria-hidden="true"><i></i><b></b><i></i></span>rally<span class="brand-period">.</span></a>
+    <div class="topbar-center"><span class="nav-active">Pong arena</span><span class="nav-tag">MULTIPLAYER</span></div>
+    <div class="header-right"><span id="connection" class="connection">● CHECKING SESSION</span><span id="identity" class="identity"></span><button id="logout" class="text-button" hidden>Log out <span aria-hidden="true">↗</span></button></div>
+  </header>
+  <main>
+    <section id="authScreen" class="auth-layout" hidden>
+      <div class="auth-column">
+        <div class="auth-panel">
+          <div class="eyebrow"><span class="tiny-square"></span> THE NEXT POINT IS YOURS</div>
+          <h1 id="authTitle">Back for<br>another round?</h1>
+          <p id="authSubtitle">Log in, find your rival, and let your reflexes do the talking.</p>
+          <form id="authForm">
+            <label for="username">Player name</label>
+            <div class="input-wrap"><span aria-hidden="true" class="input-icon">⌘</span><input id="username" name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required placeholder="Enter your username"></div>
+            <label for="password">Password</label>
+            <div class="input-wrap"><span class="input-icon" aria-hidden="true">◇</span><input id="password" name="password" type="password" autocomplete="current-password" minlength="15" maxlength="256" required placeholder="At least 15 characters"><button id="passwordToggle" type="button" class="reveal-password" aria-label="Show password" aria-pressed="false">Show</button></div>
+            <div id="confirmation" hidden><label for="confirmPassword">Confirm password</label><div class="input-wrap"><span class="input-icon" aria-hidden="true">◇</span><input id="confirmPassword" type="password" autocomplete="new-password" placeholder="One more time"></div></div>
+            <div id="authError" role="alert" class="error"></div>
+            <button id="submitAuth" class="primary" type="submit">Enter the arena <span aria-hidden="true">↗</span></button>
+          </form>
+          <p class="switch-copy"><span id="switchText">Your first time here?</span> <button id="switchAuth" class="inline-button">Create an account</button></p>
+          <div class="auth-assurance"><span aria-hidden="true">◈</span> Your account. Your paddle. Your next win.</div>
+        </div>
+        <div class="auth-bottom"><span>THE CLASSIC. REIMAGINED.</span><button class="guide-trigger text-button">How to play <span aria-hidden="true">↗</span></button></div>
+      </div>
+      <div class="auth-art" aria-hidden="true">
+        <div class="art-topline"><span class="art-chip"><i></i> REAL-TIME RIVALRY</span><span>001 / PONG</span></div>
+        <h2>Small ball.<br>Big <em>energy.</em></h2>
+        <p>Zero downloads. Two players.<br>Only one winner.</p>
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="art-spark spark-one">+</div><div class="art-spark spark-two">+</div>
+        <div class="perspective-court"><div class="art-court"><div class="art-grid"></div><div class="art-center"></div><div class="art-center-ring"></div><div class="art-paddle art-paddle-left"></div><div class="art-paddle art-paddle-right"></div><div class="art-ball"></div></div></div>
+        <div class="art-bottomline"><div class="art-number">1<span>v</span>1</div><div>OLD-SCHOOL GAME.<br>NEW-SCHOOL COMPETITION.</div><span class="art-arrow">↗</span></div>
+      </div>
+    </section>
+
+    <section id="appScreen" hidden>
+      <div class="page-heading"><div><div class="eyebrow"><span class="tiny-square"></span> PLAY HARD. RALLY HARDER.</div><h1 id="headline">Your next rival awaits.</h1><p id="description">A classic game. A fresh rivalry. Take your place on the court.</p></div><button class="guide-trigger guide-button"><span aria-hidden="true">ⓘ</span> How to play</button></div>
+      <div class="game-layout">
+        <div class="arena-column">
+          <div class="court-section" id="arena">
+            <div class="arena-toolbar"><div><span class="live-dot"></span> THE ARENA <span class="court-tag">YOUR VIEW · YOU ON THE LEFT</span></div><button id="fullscreen" class="icon-button" aria-label="Open arena fullscreen" title="Fullscreen">⛶</button></div>
+            <div class="scoreboard">
+              <div class="player player-left"><div class="player-avatar avatar-left" aria-hidden="true">Ⅰ</div><div class="player-info"><span class="player-side">YOUR PADDLE <small id="leftYou"></small></span><span id="leftName">Waiting for player</span></div></div>
+              <div class="score"><span id="leftScore">0</span><span class="score-separator">:</span><span id="rightScore">0</span></div>
+              <div class="player player-right"><div class="player-info"><span class="player-side"><small id="rightYou"></small> RIVAL PADDLE</span><span id="rightName">Waiting for player</span></div><div class="player-avatar avatar-right" aria-hidden="true">Ⅱ</div></div>
+            </div>
+            <div class="court-wrap">
+              <canvas id="court" width="450" height="800" aria-label="Vertical Pong court. Move your paddle left and right with A and D or the left and right arrow keys."></canvas>
+              <div id="courtOverlay" class="court-overlay"><div class="overlay-icon" aria-hidden="true"><i></i><b></b><i></i></div><div class="eyebrow" id="overlayLabel">THE COURT IS CALLING</div><h2 id="overlayTitle">Let’s make it a match.</h2><p id="overlayDetail">Find an opponent and put your reflexes to the test.</p><div class="overlay-keys" aria-hidden="true"><kbd>A</kbd><kbd>D</kbd><span>TO MOVE</span></div></div>
+            </div>
+            <div class="court-footer"><span><span class="signal-bars" aria-hidden="true">▂▄▆</span> <span id="roomLabel">OPEN COURT</span></span><span id="latency">Measuring latency…</span></div>
+          </div>
+          <div class="under-arena"><span><i class="purple-dot"></i> YOUR PADDLE</span><span>KEEP YOUR EYES ON THE BALL.</span><span>RIVAL PADDLE <i class="lime-dot"></i></span></div>
+          <div id="notice" role="status" aria-live="polite"></div>
+        </div>
+        <aside>
+          <div class="action-card"><div class="card-topline"><span class="eyebrow">QUICK PLAY</span><span class="match-icon" aria-hidden="true">↗</span></div><h3 id="actionTitle">Step into<br>the arena.</h3><p id="actionDetail">Find a rival. Make your move.<br>Let the best reflexes win.</p><button id="play" class="primary">Find a match <span aria-hidden="true">↗</span></button><button id="rematch" class="primary" hidden>Run it back <span aria-hidden="true">↻</span></button><button id="leave" class="secondary" hidden>Return to lobby</button><div class="match-meta"><span class="mini-dot"></span> TWO PLAYERS · LIVE MATCH</div></div>
+          <div class="rules-card"><div class="card-topline"><span class="eyebrow">THE PLAYBOOK</span><span aria-hidden="true" class="dim-icon">⌘</span></div><div class="control-row"><span>Move left</span><span><kbd>A</kbd><span class="or">or</span><kbd>←</kbd></span></div><div class="control-row"><span>Move right</span><span><kbd>D</kbd><span class="or">or</span><kbd>→</kbd></span></div><div class="rule-divider"></div><div class="target"><strong id="targetScore">07</strong><div><b>Points to victory.</b><span>First to the target takes it.</span></div></div></div>
+          <div class="tip-card"><span class="tip-icon" aria-hidden="true">✦</span><div><span class="eyebrow">A LITTLE EDGE</span><p>Hit with the edge of your paddle for a sharper angle. Keep them guessing.</p></div></div>
+        </aside>
+      </div>
+    </section>
+    <section id="loadingScreen" class="loading"><div class="loader-orbit" aria-hidden="true"></div><div class="eyebrow">WARMING UP THE ARENA</div><h2>Getting you in the game.</h2><p id="loadingMessage">Checking your session.</p><button id="retry" class="secondary" hidden>Try again ↻</button></section>
+  </main>
+  <footer><span class="footer-brand">rally.</span><span>TWO PLAYERS. ONE GOOD RIVALRY.</span><span>MADE FOR THE NEXT POINT <b>↗</b></span></footer>
+  <dialog id="guideDialog"><div class="dialog-top"><span class="eyebrow">YOUR QUICK START</span><button id="closeGuide" class="icon-button" aria-label="Close instructions">×</button></div><h2>Simple rules.<br>Serious rivalry.</h2><ol><li><strong>Find your rival.</strong><span>Two different accounts click Find a match. Use separate browser profiles or a normal and private window.</span></li><li><strong>Own your side.</strong><span>Your paddle is marked YOU at the bottom. Press A / D or ← / → to move left and right.</span></li><li><strong>Make every return count.</strong><span>Get the ball past the other paddle. Edge hits create sharper returns. Reach the target score to win.</span></li><li><strong>Run it back.</strong><span>Both players request a rematch. A dropped connection has 10 seconds to return; leaving the match forfeits it.</span></li></ol><button id="gotIt" class="primary">Got it. Let’s play. <span aria-hidden="true">↗</span></button></dialog>
+  <script type="module" src="/main.js"></script>
+</body></html>
