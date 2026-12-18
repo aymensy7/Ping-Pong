@@ -103,6 +103,7 @@ export class Game {
         b.vx = (side === "left" ? 1 : -1) * speed * Math.cos(angle);
         b.vy = speed * Math.sin(angle);
         b.x += side === "left" ? 1e-6 : -1e-6;
+        events.push({ t: "paddle_hit", side });
       } else if (kind === "goal") {
         this.score[side]++;
         events.push({ t: "point", scorer: side, score: { ...this.score } });
