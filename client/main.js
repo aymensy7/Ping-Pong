@@ -4,28 +4,48 @@ import { SnapshotBuffer, Prediction } from "./interpolation.js";
 import { bindInput } from "./input.js";
 import { Renderer } from "./renderer.js";
 import { C } from "../shared/constants.js";
-const $ = (id) => document.getElementById(id),
-  buffer = new SnapshotBuffer(),
-  prediction = new Prediction(),
-  renderer = new Renderer($("court"));
+
+const $ = (id) => document.getElementById(id);
+const buffer = new SnapshotBuffer();
+const prediction = new Prediction();
+const renderer = new Renderer($("court"));
 let user = null,
   register = false,
   phase = "loading",
-  side = null,
-  lastState = null,
+  side = null;
+let lastState = null,
   opponent = "",
   retryTimer = null,
-  retryCount = 0,
-  authBusy = false,
+  retryCount = 0;
+let authBusy = false,
   epoch = 0;
 
-let audioContext;
+const music = $("backgroundMusic");
+const musicVolume = $("musicVolume");
+const muteEffects = $("muteEffects");
+let audioContext, musicGain, effectsGain;
+let effectsMuted = false;
+
 function unlockAudio() {
+  if (!screenActive()) return;
   const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext || audioContext?.state === "running") return;
+  if (!AudioContext) return;
+
   try {
-    audioContext ??= new AudioContext();
-    audioContext.resume().catch(() => {});
+    if (!audioContext) {
+      audioContext = new AudioContext();
+      musicGain = audioContext.createGain();
+      musicGain.gain.value = musicVolume.valueAsNumber / 100;
+      audioContext.createMediaElementSource(music).connect(musicGain);
+      musicGain.connect(audioContext.destination);
+
+      effectsGain = audioContext.createGain();
+      effectsGain.gain.value = effectsMuted ? 0 : 1;
+      effectsGain.connect(audioContext.destination);
+    }
+    if (audioContext.state !== "running") audioContext.resume().catch(() => {});
+    if (music.paused && musicVolume.valueAsNumber > 0)
+      music.play().catch(() => {});
   } catch {
     // The game can still run if the browser cannot initialize audio.
   }
@@ -38,7 +58,7 @@ function playTone({
   delay = 0,
   type = "sine",
 }) {
-  if (audioContext?.state !== "running") return;
+  if (effectsMuted || !effectsGain || audioContext.state !== "running") return;
 
   const start = audioContext.currentTime + delay;
   const end = start + duration;
@@ -51,7 +71,7 @@ function playTone({
   gain.gain.linearRampToValueAtTime(0.12, start + 0.005);
   gain.gain.exponentialRampToValueAtTime(0.001, end);
   oscillator.connect(gain);
-  gain.connect(audioContext.destination);
+  gain.connect(effectsGain);
   oscillator.onended = () => gain.disconnect();
   oscillator.start(start);
   oscillator.stop(end);
@@ -61,25 +81,54 @@ function playTone({
 document.addEventListener("click", unlockAudio);
 document.addEventListener("keydown", unlockAudio);
 
-const text = (id, s) => {
-  $(id).textContent = s;
+musicVolume.addEventListener("input", () => {
+  const volume = musicVolume.valueAsNumber;
+  $("musicVolumeValue").textContent = `${volume}%`;
+  musicGain?.gain.setTargetAtTime(volume / 100, audioContext.currentTime, 0.02);
+  if (volume === 0) music.pause();
+  else unlockAudio();
+});
+
+// Keep the slider's arrow keys from moving the paddle during a match.
+musicVolume.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight")
+    event.stopPropagation();
+});
+
+muteEffects.addEventListener("click", () => {
+  effectsMuted = !effectsMuted;
+  muteEffects.textContent = effectsMuted ? "Unmute effects" : "Mute effects";
+  muteEffects.dataset.muted = String(effectsMuted);
+  effectsGain?.gain.setValueAtTime(
+    effectsMuted ? 0 : 1,
+    audioContext.currentTime,
+  );
+});
+
+const text = (id, value) => {
+  $(id).textContent = value;
 };
 const show = (id, yes = true) => {
   $(id).hidden = !yes;
 };
+
 function buttonLabel(id, label) {
   const arrow = document.createElement("span");
   arrow.textContent = "↗";
   arrow.setAttribute("aria-hidden", "true");
   $(id).replaceChildren(document.createTextNode(label), arrow);
 }
+
 function screen(name) {
   document.body.dataset.screen = name;
-  for (const id of ["authScreen", "appScreen", "loadingScreen"])
+  for (const id of ["authScreen", "appScreen", "loadingScreen"]) {
     show(id, id === name);
+  }
+  if (name !== "appScreen") music.pause();
   show("logout", !!user);
   text("identity", user?.username || "");
 }
+
 function overlay(label, title, detail) {
   $("courtOverlay").dataset.mode = /^\d+$/.test(title)
     ? "countdown"
@@ -89,6 +138,7 @@ function overlay(label, title, detail) {
   text("overlayTitle", title);
   text("overlayDetail", detail);
 }
+
 function lobby() {
   phase = "lobby";
   side = null;
@@ -124,6 +174,7 @@ function lobby() {
     "Find an opponent and put your reflexes to the test.",
   );
 }
+
 function loginView() {
   user = null;
   phase = "login";
@@ -133,6 +184,7 @@ function loginView() {
   text("connection", "● SIGNED OUT");
   renderAuth();
 }
+
 function renderAuth() {
   text(
     "authTitle",
@@ -155,6 +207,7 @@ function renderAuth() {
   $("password").autocomplete = register ? "new-password" : "current-password";
   text("authError", "");
 }
+
 function handle(m) {
   switch (m.t) {
     case "welcome":
@@ -164,6 +217,7 @@ function handle(m) {
       $("play").disabled = false;
       text("targetScore", String(m.config.winScore).padStart(2, "0"));
       break;
+
     case "queued":
       phase = "queued";
       show("play", false);
@@ -179,6 +233,7 @@ function handle(m) {
         "Invite a friend to open the game and find a match.",
       );
       break;
+
     case "matched":
       side = m.side;
       opponent = m.opponentName;
@@ -202,6 +257,7 @@ function handle(m) {
       text("rightYou", "");
       text("notice", "");
       break;
+
     case "state": {
       const previous = phase;
       lastState = m;
@@ -210,6 +266,7 @@ function handle(m) {
       if (side) prediction.reconcile(m, side, net.rtt);
       text("leftScore", m.score[side || "left"]);
       text("rightScore", m.score[side === "left" ? "right" : "left"]);
+
       if (phase === "playing") {
         show("courtOverlay", false);
         if (previous !== "playing") {
@@ -231,12 +288,14 @@ function handle(m) {
       }
       break;
     }
+
     case "countdown":
       show("rematch", false);
       $("rematch").disabled = false;
       resetKeys();
       text("notice", "");
       break;
+
     case "paddle_hit":
       // The renderer shows the ball using the snapshot interpolation delay.
       playTone({
@@ -247,6 +306,7 @@ function handle(m) {
         delay: C.interpolationMs / 1000,
       });
       break;
+
     case "point":
       text(
         "notice",
@@ -255,6 +315,7 @@ function handle(m) {
       playTone({ frequency: 523.25, duration: 0.12 });
       playTone({ frequency: 783.99, duration: 0.18, delay: 0.08 });
       break;
+
     case "gameover":
       phase = "finished";
       resetKeys();
@@ -277,9 +338,11 @@ function handle(m) {
       $("rematch").disabled = false;
       show("leave");
       break;
+
     case "rematch_vote":
       text("notice", `${m.count}/2 players ready for a rematch.`);
       break;
+
     case "opponent_left":
       if (m.reason !== "reconnecting") {
         show("rematch", false);
@@ -289,16 +352,20 @@ function handle(m) {
         );
       }
       break;
+
     case "resumed":
       text("notice", "Both players reconnected. Match resumed.");
       resetKeys();
       break;
+
     case "lobby":
       lobby();
       break;
+
     case "pong":
       text("latency", `${Math.round(net.rtt)} ms / RTT`);
       break;
+
     case "error":
       text("notice", m.message);
       if (m.code === "OPPONENT_GONE") {
@@ -306,11 +373,13 @@ function handle(m) {
         $("rematch").disabled = false;
       }
       break;
+
     case "shutdown":
       text("notice", m.message);
       break;
   }
 }
+
 const net = new Network(handle, async (event) => {
   resetKeys();
   text("connection", "● RECONNECTING");
@@ -330,6 +399,7 @@ const net = new Network(handle, async (event) => {
   }
   scheduleReconnect();
 });
+
 function scheduleReconnect() {
   clearTimeout(retryTimer);
   retryTimer = setTimeout(
@@ -353,6 +423,7 @@ function scheduleReconnect() {
     Math.min(4000, 400 * 2 ** Math.min(retryCount++, 4)),
   );
 }
+
 const resetKeys = bindInput({
   enabled: () =>
     phase === "playing" && screenActive() && !$("guideDialog").open,
@@ -362,23 +433,28 @@ const resetKeys = bindInput({
     else prediction.dir = 0;
   },
 });
+
 function screenActive() {
   return !$("appScreen").hidden;
 }
+
 $("switchAuth").onclick = () => {
   register = !register;
   renderAuth();
 };
+
 $("authForm").onsubmit = async (e) => {
   e.preventDefault();
   if (authBusy) return;
   authBusy = true;
   $("submitAuth").disabled = true;
   text("authError", "");
+
   try {
     const password = $("password").value;
-    if (register && password !== $("confirmPassword").value)
+    if (register && password !== $("confirmPassword").value) {
       throw Error("Passwords do not match.");
+    }
     await refreshCsrf();
     const result = await request(register ? "register" : "login", {
       username: $("username").value,
@@ -399,6 +475,7 @@ $("authForm").onsubmit = async (e) => {
     $("submitAuth").disabled = false;
   }
 };
+
 $("logout").onclick = async () => {
   try {
     await refreshCsrf();
@@ -409,6 +486,7 @@ $("logout").onclick = async () => {
     text("notice", e.message);
   }
 };
+
 $("play").onclick = () => {
   net.send("join");
 };
@@ -420,16 +498,19 @@ $("rematch").onclick = () => {
   net.send("rematch");
   $("rematch").disabled = true;
 };
+
 async function connectLobby() {
   screen("appScreen");
   lobby();
   await net.connect();
   $("play").disabled = false;
 }
+
 async function boot() {
   const current = ++epoch;
   screen("loadingScreen");
   show("retry", false);
+
   try {
     const result = await request("me");
     if (current !== epoch) return;
@@ -450,15 +531,18 @@ async function boot() {
     }
   }
 }
+
 $("retry").onclick = boot;
 
 // Arena presentation controls are independent of networking and match rules.
 const guide = $("guideDialog");
-for (const trigger of document.querySelectorAll(".guide-trigger"))
+for (const trigger of document.querySelectorAll(".guide-trigger")) {
   trigger.onclick = () => {
     resetKeys();
     guide.showModal();
   };
+}
+
 $("closeGuide").onclick = $("gotIt").onclick = () => guide.close();
 guide.addEventListener("click", (event) => {
   if (event.target === guide) {
@@ -468,10 +552,12 @@ guide.addEventListener("click", (event) => {
       event.clientX > r.right ||
       event.clientY < r.top ||
       event.clientY > r.bottom
-    )
+    ) {
       guide.close();
+    }
   }
 });
+
 $("passwordToggle").onclick = () => {
   const visible = $("password").type === "password";
   $("password").type = visible ? "text" : "password";
@@ -482,6 +568,7 @@ $("passwordToggle").onclick = () => {
   );
   $("passwordToggle").setAttribute("aria-pressed", String(visible));
 };
+
 $("fullscreen").onclick = async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -493,6 +580,7 @@ $("fullscreen").onclick = async () => {
     );
   }
 };
+
 document.addEventListener("fullscreenchange", () => {
   $("fullscreen").setAttribute(
     "aria-label",
@@ -503,6 +591,7 @@ document.addEventListener("fullscreenchange", () => {
 });
 
 let previous = performance.now();
+
 function frame(now) {
   const dt = Math.min((now - previous) / 1000, 0.05);
   previous = now;
@@ -510,5 +599,6 @@ function frame(now) {
   if (screenActive()) renderer.draw(buffer.sample(now), side, prediction.y);
   requestAnimationFrame(frame);
 }
+
 requestAnimationFrame(frame);
 boot();

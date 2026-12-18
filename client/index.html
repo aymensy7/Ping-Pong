@@ -50,6 +50,15 @@
         <div class="arena-column">
           <div class="court-section" id="arena">
             <div class="arena-toolbar"><div><span class="live-dot"></span> THE ARENA <span class="court-tag">YOUR VIEW · YOU ON THE LEFT</span></div><button id="fullscreen" class="icon-button" aria-label="Open arena fullscreen" title="Fullscreen">⛶</button></div>
+            <div class="arena-audio">
+              <div class="music-control">
+                <label for="musicVolume">Music volume</label>
+                <input id="musicVolume" type="range" min="0" max="100" value="20">
+                <span id="musicVolumeValue" aria-hidden="true">20%</span>
+              </div>
+              <button id="muteEffects" class="effects-button" type="button">Mute effects</button>
+            </div>
+            <audio id="backgroundMusic" src="/rally-theme.mp3" preload="none" loop hidden></audio>
             <div class="scoreboard">
               <div class="player player-left"><div class="player-avatar avatar-left" aria-hidden="true">Ⅰ</div><div class="player-info"><span class="player-side">YOUR PADDLE <small id="leftYou"></small></span><span id="leftName">Waiting for player</span></div></div>
               <div class="score"><span id="leftScore">0</span><span class="score-separator">:</span><span id="rightScore">0</span></div>
@@ -76,5 +85,4 @@
   <footer><span class="footer-brand">rally.</span><span>TWO PLAYERS. ONE GOOD RIVALRY.</span><span>MADE FOR THE NEXT POINT <b>↗</b></span></footer>
   <dialog id="guideDialog"><div class="dialog-top"><span class="eyebrow">YOUR QUICK START</span><button id="closeGuide" class="icon-button" aria-label="Close instructions">×</button></div><h2>Simple rules.<br>Serious rivalry.</h2><ol><li><strong>Find your rival.</strong><span>Two different accounts click Find a match. Use separate browser profiles or a normal and private window.</span></li><li><strong>Own your side.</strong><span>Your paddle is marked YOU at the bottom. Press A / D or ← / → to move left and right.</span></li><li><strong>Make every return count.</strong><span>Get the ball past the other paddle. Edge hits create sharper returns. Reach the target score to win.</span></li><li><strong>Run it back.</strong><span>Both players request a rematch. A dropped connection has 10 seconds to return; leaving the match forfeits it.</span></li></ol><button id="gotIt" class="primary">Got it. Let’s play. <span aria-hidden="true">↗</span></button></dialog>
   <script type="module" src="/main.js"></script>
-</body>
-</html>
+</body></html>
