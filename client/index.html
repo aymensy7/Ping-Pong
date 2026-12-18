@@ -23,7 +23,7 @@
             <label for="username">Player name</label>
             <div class="input-wrap"><span aria-hidden="true" class="input-icon">⌘</span><input id="username" name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required placeholder="Enter your username"></div>
             <label for="password">Password</label>
-            <div class="input-wrap"><span class="input-icon" aria-hidden="true">◇</span><input id="password" name="password" type="password" autocomplete="current-password" minlength="15" maxlength="256" required placeholder="At least 15 characters"><button id="passwordToggle" type="button" class="reveal-password" aria-label="Show password" aria-pressed="false">Show</button></div>
+            <div class="input-wrap"><span class="input-icon" aria-hidden="true">◇</span><input id="password" name="password" type="password" autocomplete="current-password" minlength="6" maxlength="256" required placeholder="At least 6 characters"><button id="passwordToggle" type="button" class="reveal-password" aria-label="Show password" aria-pressed="false">Show</button></div>
             <div id="confirmation" hidden><label for="confirmPassword">Confirm password</label><div class="input-wrap"><span class="input-icon" aria-hidden="true">◇</span><input id="confirmPassword" type="password" autocomplete="new-password" placeholder="One more time"></div></div>
             <div id="authError" role="alert" class="error"></div>
             <button id="submitAuth" class="primary" type="submit">Enter the arena <span aria-hidden="true">↗</span></button>
@@ -76,4 +76,5 @@
   <footer><span class="footer-brand">rally.</span><span>TWO PLAYERS. ONE GOOD RIVALRY.</span><span>MADE FOR THE NEXT POINT <b>↗</b></span></footer>
   <dialog id="guideDialog"><div class="dialog-top"><span class="eyebrow">YOUR QUICK START</span><button id="closeGuide" class="icon-button" aria-label="Close instructions">×</button></div><h2>Simple rules.<br>Serious rivalry.</h2><ol><li><strong>Find your rival.</strong><span>Two different accounts click Find a match. Use separate browser profiles or a normal and private window.</span></li><li><strong>Own your side.</strong><span>Your paddle is marked YOU at the bottom. Press A / D or ← / → to move left and right.</span></li><li><strong>Make every return count.</strong><span>Get the ball past the other paddle. Edge hits create sharper returns. Reach the target score to win.</span></li><li><strong>Run it back.</strong><span>Both players request a rematch. A dropped connection has 10 seconds to return; leaving the match forfeits it.</span></li></ol><button id="gotIt" class="primary">Got it. Let’s play. <span aria-hidden="true">↗</span></button></dialog>
   <script type="module" src="/main.js"></script>
-</body></html>
+</body>
+</html>

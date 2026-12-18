@@ -33,14 +33,14 @@ export async function authRouter({ db, allowed, ttl, onRevoke }) {
         typeof username !== "string" ||
         !/^\w{3,20}$/.test(username) ||
         typeof password !== "string" ||
-        [...password].length < 15 ||
+        [...password].length < 6 ||
         [...password].length > 128
       )
         return fail(
           res,
           400,
           "VALIDATION",
-          "Use a username of 3-20 letters, digits or underscores and a password of 15-128 characters.",
+          "Use a username of 3-20 letters, digits or underscores and a password of 6-128 characters.",
         );
       const normalized = username.toLowerCase();
       let row = db
