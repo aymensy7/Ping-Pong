@@ -48,3 +48,44 @@ test('four accounts play in two independent rooms at the same time', async t => 
   assert.equal(c.messages.some(message => message.t === 'gameover'), false);
   assert.equal(d.messages.some(message => message.t === 'gameover'), false);
 });
+
+test('saved friends report presence and a match starts only with the recipient’s acceptance', async t => {
+  const {url, r} = await setup(t);
+  const a = await (await new Client(url).register('Alice')).connect();
+  const b = await new Client(url).register('Bob');
+  const c = await (await new Client(url).register('Charlie')).connect();
+
+  a.send('friend_add', {username: 'bOB'});
+  const saved = await a.wait('friend_list', message => message.friends.length === 1);
+  assert.deepEqual(saved.friends, [{username: 'Bob', presence: 'offline'}]);
+  a.send('friend_add', {username: 'Bob'});
+  await a.wait('friend_feedback', message => message.message.startsWith('Bob saved'));
+  assert.equal(r.db.prepare('SELECT count(*) AS total FROM friends').get().total, 1);
+
+  await b.connect();
+  await a.wait('friend_presence', message => message.username === 'Bob' && message.presence === 'online');
+  a.send('friend_invite', {username: 'Bob'});
+  const first = await b.wait('friend_invite_received');
+  c.send('friend_answer', {id: first.id, accept: true});
+  await c.wait('friend_feedback');
+  assert.equal(r.lobby.rooms.size, 0);
+  b.send('friend_answer', {id: first.id, accept: false});
+  await a.wait('friend_feedback', message => message.message.includes('declined'));
+  assert.equal(r.lobby.rooms.size, 0);
+
+  a.send('friend_invite', {username: 'Bob'});
+  const second = await b.wait('friend_invite_received');
+  b.send('friend_answer', {id: second.id, accept: true});
+  const [ma, mb] = await Promise.all([a.wait('matched'), b.wait('matched')]);
+  assert.equal(ma.roomId, mb.roomId);
+  await a.wait('friend_presence', message => message.presence === 'busy');
+  assert.equal(c.messages.some(message => message.t === 'matched'), false);
+
+  b.ws.close();
+  await a.wait('friend_presence', message => message.presence === 'offline');
+  const closed = once(a.ws, 'close');
+  a.ws.close();
+  await closed;
+  await a.connect();
+  assert.deepEqual((await a.wait('friend_list')).friends, [{username: 'Bob', presence: 'offline'}]);
+});

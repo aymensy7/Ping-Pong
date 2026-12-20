@@ -1,13 +1,15 @@
 import {randomUUID} from 'node:crypto';
 import {Room} from './room.js';
 import {send} from './protocol.js';
+import {Friends} from './friends.js';
 
 export class Lobby {
-  constructor(options = {}) {
+  constructor(options, db) {
     this.options = options;
     this.players = new Map();
     this.queue = [];
     this.rooms = new Map();
+    this.friends = new Friends(db, this);
   }
 
   connect(user, ws, sid) {
@@ -20,6 +22,8 @@ export class Lobby {
       player = {user, ws, sid, room: null};
       this.players.set(user.id, player);
     }
+    this.friends.sync(player);
+    this.friends.presenceChanged(player);
     return player;
   }
 
@@ -38,6 +42,10 @@ export class Lobby {
 
     const room = new Room(randomUUID(), left, right, this.options);
     this.rooms.set(room.id, room);
+    for (const player of [left, right]) {
+      this.friends.cancelInvitations(player);
+      this.friends.presenceChanged(player);
+    }
     return room;
   }
 
@@ -67,11 +75,13 @@ export class Lobby {
       }
     }
     send(player.ws, 'lobby');
+    if (this.isOnline(player)) this.friends.presenceChanged(player);
   }
 
   disconnect(player, permanent = false) {
     this.dequeue(player);
     player.ws = null;
+    this.friends.cancelInvitations(player);
     if (permanent) {
       this.leave(player, 'logout');
       this.players.delete(player.user.id);
@@ -81,6 +91,7 @@ export class Lobby {
       if (player.room) this.leave(player, 'disconnect');
       this.players.delete(player.user.id);
     }
+    this.friends.presenceChanged(player);
   }
 
   update(dt) {

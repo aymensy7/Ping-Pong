@@ -1,0 +1,48 @@
+.lobby-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.lobby-panel summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.lobby-panel .input-wrap input {
+  padding: 8px 10px;
+}
+
+.lobby-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.lobby-list:empty,
+.lobby-feedback:empty {
+  display: none;
+}
+
+.lobby-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.lobby-list li span {
+  flex: 1 0 110px;
+  overflow-wrap: anywhere;
+}
+
+.lobby-list button {
+  color: var(--lime);
+}
+
+.lobby-feedback {
+  margin: 8px 0 0;
+  font-size: 12px;
+}

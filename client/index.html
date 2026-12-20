@@ -8,6 +8,7 @@
   <title>RALLY</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/lobby.css">
 </head>
 <body>
   <header class="topbar">
@@ -50,9 +51,7 @@
           </form>
           <p class="switch-copy"><button id="switchAuth" class="inline-button" type="button">Create an account</button></p>
         </div>
-        <div class="auth-bottom">
-          <button class="guide-trigger text-button" type="button">How to play</button>
-        </div>
+        <div class="auth-bottom"><button class="guide-trigger text-button" type="button">How to play</button></div>
       </div>
 
       <div class="auth-art" aria-hidden="true">
@@ -132,6 +131,19 @@
             <div class="rule-divider"></div>
             <div class="target"><strong id="targetScore">07</strong><b>Points to win</b></div>
           </div>
+          <details id="friendsPanel" class="rules-card lobby-panel">
+            <summary>Friends</summary>
+            <form id="friendForm">
+              <label for="friendUsername">Username</label>
+              <div class="input-wrap">
+                <input id="friendUsername" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required>
+              </div>
+              <button class="secondary" type="submit">Add friend</button>
+            </form>
+            <p id="friendFeedback" class="lobby-feedback" role="status"></p>
+            <ul id="friendInvites" class="lobby-list" aria-label="Match invitations"></ul>
+            <ul id="friendList" class="lobby-list" aria-label="Saved friends"></ul>
+          </details>
         </aside>
       </div>
     </section>
