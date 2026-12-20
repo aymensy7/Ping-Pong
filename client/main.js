@@ -13,11 +13,10 @@ let user = null,
   register = false,
   phase = "loading",
   side = null;
-let lastState = null,
-  opponent = "",
+let opponent = "",
   retryTimer = null,
-  retryCount = 0;
-let authBusy = false,
+  retryCount = 0,
+  authBusy = false,
   epoch = 0;
 
 const music = $("backgroundMusic");
@@ -108,16 +107,9 @@ muteEffects.addEventListener("click", () => {
 const text = (id, value) => {
   $(id).textContent = value;
 };
-const show = (id, yes = true) => {
-  $(id).hidden = !yes;
+const show = (id, visible = true) => {
+  $(id).hidden = !visible;
 };
-
-function buttonLabel(id, label) {
-  const arrow = document.createElement("span");
-  arrow.textContent = "↗";
-  arrow.setAttribute("aria-hidden", "true");
-  $(id).replaceChildren(document.createTextNode(label), arrow);
-}
 
 function screen(name) {
   document.body.dataset.screen = name;
@@ -129,50 +121,35 @@ function screen(name) {
   text("identity", user?.username || "");
 }
 
-function overlay(label, title, detail) {
+function overlay(title, detail = "") {
   $("courtOverlay").dataset.mode = /^\d+$/.test(title)
     ? "countdown"
     : "message";
-  show("courtOverlay");
-  text("overlayLabel", label);
   text("overlayTitle", title);
   text("overlayDetail", detail);
+  show("overlayDetail", detail !== "");
+  show("courtOverlay");
 }
 
 function lobby() {
   phase = "lobby";
   side = null;
-  lastState = null;
   buffer.clear();
   prediction.reset();
   resetKeys();
   screen("appScreen");
-  text("headline", "Your next rival awaits.");
-  text(
-    "description",
-    `Join the queue. Meet your match. First to ${net.config?.winScore || 7} takes the game.`,
-  );
-  text("leftName", user?.username || "Your paddle");
-  text("rightName", "Waiting for rival");
-  text("leftYou", "");
-  text("rightYou", "");
+  text("headline", "Lobby");
+  text("leftName", user?.username || "");
+  text("rightName", "—");
   text("leftScore", "0");
   text("rightScore", "0");
-  text("actionTitle", "Step into\nthe arena.");
-  text(
-    "actionDetail",
-    "Find a rival. Make your move. Let the best reflexes win.",
-  );
-  text("roomLabel", "PORTRAIT COURT / 450 × 800");
+  text("roomLabel", "");
+  text("notice", "");
   show("play");
   $("play").disabled = net.ws?.readyState !== 1;
   show("leave", false);
   show("rematch", false);
-  overlay(
-    "THE COURT IS CALLING",
-    "Let’s make it a match.",
-    "Find an opponent and put your reflexes to the test.",
-  );
+  show("courtOverlay", false);
 }
 
 function loginView() {
@@ -186,21 +163,8 @@ function loginView() {
 }
 
 function renderAuth() {
-  text(
-    "authTitle",
-    register ? "Make it\nyour game." : "Back for\nanother round?",
-  );
-  text(
-    "authSubtitle",
-    register
-      ? "Create your account. Your first rivalry starts right here."
-      : "Log in, find your rival, and let your reflexes do the talking.",
-  );
-  buttonLabel(
-    "submitAuth",
-    register ? "Create your account" : "Enter the arena",
-  );
-  text("switchText", register ? "Already a player?" : "Your first time here?");
+  text("authTitle", register ? "Create an account" : "Log in");
+  text("submitAuth", register ? "Create account" : "Log in");
   text("switchAuth", register ? "Log in" : "Create an account");
   show("confirmation", register);
   $("confirmPassword").required = register;
@@ -211,7 +175,6 @@ function renderAuth() {
 function handle(m) {
   switch (m.t) {
     case "welcome":
-      net.config = m.config;
       retryCount = 0;
       text("connection", "● CONNECTED");
       $("play").disabled = false;
@@ -222,16 +185,7 @@ function handle(m) {
       phase = "queued";
       show("play", false);
       show("leave");
-      text("actionTitle", "Finding your rival…");
-      text(
-        "actionDetail",
-        "Keep this window open. The next player in the queue will join you.",
-      );
-      overlay(
-        "MATCHMAKING",
-        "Waiting for player two.",
-        "Invite a friend to open the game and find a match.",
-      );
+      overlay("Finding an opponent…");
       break;
 
     case "matched":
@@ -244,23 +198,16 @@ function handle(m) {
       show("play", false);
       show("rematch", false);
       show("leave");
-      text("headline", "Every point counts.");
-      text("actionTitle", "Your paddle is at the bottom.");
-      text(
-        "actionDetail",
-        "Move left or right with A / D or ← / →. Edge hits create sharper returns.",
-      );
-      text("roomLabel", "ROOM / " + m.roomId.slice(0, 8).toUpperCase());
+      text("headline", "Match");
+      text("roomLabel", "Room " + m.roomId.slice(0, 8).toUpperCase());
       text("leftName", user.username);
       text("rightName", opponent);
-      text("leftYou", "YOU");
-      text("rightYou", "");
       text("notice", "");
+      overlay("Get ready");
       break;
 
     case "state": {
       const previous = phase;
-      lastState = m;
       phase = m.status;
       buffer.push(m);
       if (side) prediction.reconcile(m, side, net.rtt);
@@ -274,17 +221,9 @@ function handle(m) {
           prediction.dir = 0;
         }
       } else if (phase === "countdown") {
-        overlay(
-          "NEXT SERVE",
-          String(Math.max(1, Math.ceil(m.remaining))),
-          "Get your paddle ready.",
-        );
+        overlay(String(Math.max(1, Math.ceil(m.remaining))));
       } else if (phase === "paused") {
-        overlay(
-          "MATCH PAUSED",
-          "Connection interrupted.",
-          "Waiting up to 10 seconds for the missing player to return.",
-        );
+        overlay("Match paused", "Waiting for your opponent to reconnect.");
       }
       break;
     }
@@ -294,6 +233,7 @@ function handle(m) {
       $("rematch").disabled = false;
       resetKeys();
       text("notice", "");
+      overlay(String(m.seconds));
       break;
 
     case "paddle_hit":
@@ -308,53 +248,42 @@ function handle(m) {
       break;
 
     case "point":
-      text(
-        "notice",
-        `${m.scorer === side ? "You" : opponent} scored. Next serve incoming.`,
-      );
+      text("notice", m.scorer === side ? "You scored." : opponent + " scored.");
       playTone({ frequency: 523.25, duration: 0.12 });
       playTone({ frequency: 783.99, duration: 0.18, delay: 0.08 });
       break;
 
-    case "gameover":
+    case "gameover": {
       phase = "finished";
       resetKeys();
+      text("notice", "");
+      const detail = {
+        reconnect_timeout: "Reconnect timed out.",
+        leave: "A player left.",
+      };
       overlay(
-        "MATCH COMPLETE",
-        m.winner === side ? "You take the game." : "A worthy opponent.",
-        m.reason === "score"
-          ? `${m.score[side || "left"]} : ${m.score[side === "left" ? "right" : "left"]} · You : rival`
-          : `Match ended: ${m.reason.replaceAll("_", " ")}.`,
-      );
-      text(
-        "actionTitle",
-        m.winner === side ? "Nicely played." : "One more rally?",
-      );
-      text(
-        "actionDetail",
-        "Both players must request a rematch to start again.",
+        m.winner === side ? "You win" : "You lose",
+        m.reason === "score" ? "" : detail[m.reason] || "Match ended early.",
       );
       show("rematch", m.rematchPossible !== false);
       $("rematch").disabled = false;
       show("leave");
       break;
+    }
 
     case "rematch_vote":
-      text("notice", `${m.count}/2 players ready for a rematch.`);
+      text("notice", "Rematch ready: " + m.count + "/2");
       break;
 
     case "opponent_left":
       if (m.reason !== "reconnecting") {
         show("rematch", false);
-        text(
-          "notice",
-          "Opponent left. Return to the lobby to find another match.",
-        );
+        text("notice", "Opponent left.");
       }
       break;
 
     case "resumed":
-      text("notice", "Both players reconnected. Match resumed.");
+      text("notice", "Match resumed.");
       resetKeys();
       break;
 
@@ -363,7 +292,7 @@ function handle(m) {
       break;
 
     case "pong":
-      text("latency", `${Math.round(net.rtt)} ms / RTT`);
+      text("latency", Math.round(net.rtt) + " ms");
       break;
 
     case "error":
@@ -380,22 +309,18 @@ function handle(m) {
   }
 }
 
-const net = new Network(handle, async (event) => {
+const net = new Network(handle, (event) => {
   resetKeys();
   text("connection", "● RECONNECTING");
   $("play").disabled = true;
   if (event.code === 4001) {
     loginView();
-    text("authError", "Your session ended. Please log in again.");
+    text("authError", "Session expired. Log in again.");
     return;
   }
   if (phase === "playing" || phase === "countdown") {
     phase = "paused";
-    overlay(
-      "RECONNECTING",
-      "Hold your position.",
-      "Trying to resume your match…",
-    );
+    overlay("Reconnecting…");
   }
   scheduleReconnect();
 });
@@ -413,10 +338,7 @@ function scheduleReconnect() {
           loginView();
           return;
         }
-        text(
-          "notice",
-          "Connection unavailable. Retrying automatically. If another tab is playing, close it first.",
-        );
+        text("notice", "Connection lost. Retrying…");
         scheduleReconnect();
       }
     },
@@ -500,7 +422,6 @@ $("rematch").onclick = () => {
 };
 
 async function connectLobby() {
-  screen("appScreen");
   lobby();
   await net.connect();
   $("play").disabled = false;
@@ -509,6 +430,7 @@ async function connectLobby() {
 async function boot() {
   const current = ++epoch;
   screen("loadingScreen");
+  text("loadingMessage", "Connecting…");
   show("retry", false);
 
   try {
@@ -522,10 +444,7 @@ async function boot() {
       await refreshCsrf();
       loginView();
     } else {
-      text(
-        "loadingMessage",
-        "The server could not be reached. Check your connection and try again.",
-      );
+      text("loadingMessage", "Could not connect.");
       screen("loadingScreen");
       show("retry");
     }
@@ -534,7 +453,6 @@ async function boot() {
 
 $("retry").onclick = boot;
 
-// Arena presentation controls are independent of networking and match rules.
 const guide = $("guideDialog");
 for (const trigger of document.querySelectorAll(".guide-trigger")) {
   trigger.onclick = () => {
@@ -574,10 +492,7 @@ $("fullscreen").onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await $("arena").requestFullscreen();
   } catch {
-    text(
-      "notice",
-      "Fullscreen is not available in this browser. You can still play in the current view.",
-    );
+    text("notice", "Fullscreen unavailable.");
   }
 };
 
