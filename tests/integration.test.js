@@ -16,3 +16,35 @@ test('two accounts match; inputs affect their own paddle; reconnect resumes; tim
 test('two clients complete a match, rematch, and isolate stale-room broadcasts',async t=>{const{url,r}=await setup(t,{winScore:1});const a=await new Client(url).register('Alice'),b=await new Client(url).register('Bob');await a.connect();await b.connect();a.send('join');b.send('join');await a.wait('matched');await b.wait('matched');const state=await a.wait('state',s=>s.status==='playing');a.send('input',{seq:1,dir:-1});b.send('input',{seq:1,dir:-1});const [ra,rb]=await Promise.all([a.wait('gameover',()=>true,15000),b.wait('gameover',()=>true,15000)]);assert.deepEqual(ra,rb);assert.equal(ra.score[ra.winner],1);a.send('rematch');b.send('rematch');await a.wait('state',s=>s.status==='countdown'&&s.score.left===0&&s.score.right===0);assert.ok(state.tick>0);const oldRoom=[...r.lobby.rooms.values()][0];a.send('leave');await a.wait('lobby');a.send('join');await a.wait('queued');oldRoom.broadcast('error',{code:'STALE_ROOM'});a.send('ping',{ts:999});await a.wait('pong',m=>m.ts===999);assert.equal(a.messages.some(m=>m.code==='STALE_ROOM'),false);await b.wait('error',m=>m.code==='STALE_ROOM');b.send('leave');await b.wait('lobby');assert.equal(r.lobby.rooms.has(oldRoom.id),false);});
 test('absolute session expiry closes socket and rejects old cookie',async t=>{const{url}=await setup(t,{ttl:600});const a=await new Client(url).register('Alice');await a.connect();assert.equal((await once(a.ws,'close'))[0],4001);assert.equal((await a.api('me')).status,401);await rejected(url,a.cookie,'http://test.local',401);});
 test('persisted users and sessions survive restart when secret and DB path are stable',async t=>{const dir=await mkdtemp(join(tmpdir(),'rally-test-')),path=join(dir,'test.sqlite');t.after(()=>rm(dir,{recursive:true,force:true}));const opts={port:0,dbPath:path,origins:['http://test.local'],secret:'persistent-secret-with-at-least-32-characters'};let r=await createApp(opts);await r.listen();const a=await new Client(`http://127.0.0.1:${r.server.address().port}`).register('Alice');await r.close();r=await createApp(opts);await r.listen();t.after(()=>r.close());a.url=`http://127.0.0.1:${r.server.address().port}`;assert.equal((await a.api('me')).data.user.username,'Alice');});
+
+test('four accounts play in two independent rooms at the same time', async t => {
+  const {url, r} = await setup(t, {winScore: 1});
+  const players = [];
+  for (const name of ['Alpha', 'Bravo', 'Charlie', 'Delta']) {
+    players.push(await (await new Client(url).register(name)).connect());
+  }
+  const [a, b, c, d] = players;
+  for (const player of [a, b]) player.send('join');
+  const [matchA, matchB] = await Promise.all([a.wait('matched'), b.wait('matched')]);
+  for (const player of [c, d]) player.send('join');
+  const [matchC, matchD] = await Promise.all([c.wait('matched'), d.wait('matched')]);
+  assert.equal(matchA.roomId, matchB.roomId);
+  assert.equal(matchC.roomId, matchD.roomId);
+  assert.notEqual(matchA.roomId, matchC.roomId);
+
+  await Promise.all(players.map(player => player.wait('state', state => state.status === 'playing')));
+  const first = r.lobby.rooms.get(matchA.roomId);
+  const second = r.lobby.rooms.get(matchC.roomId);
+  second.game.ball = {x: 400, y: 225, vx: 0, vy: 0};
+  a.send('input', {seq: 1, dir: -1});
+  await a.wait('state', state => state.paddles[matchA.side].y < 175);
+  assert.equal(second.game.paddles[matchC.side].y, 185);
+
+  first.game.ball = {x: 807, y: 20, vx: 300, vy: 0};
+  await Promise.all([a.wait('gameover'), b.wait('gameover')]);
+  const tick = second.game.tick;
+  await c.wait('state', state => state.tick > tick && state.status === 'playing');
+  assert.deepEqual(second.game.score, {left: 0, right: 0});
+  assert.equal(c.messages.some(message => message.t === 'gameover'), false);
+  assert.equal(d.messages.some(message => message.t === 'gameover'), false);
+});
