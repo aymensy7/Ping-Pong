@@ -108,6 +108,13 @@ function overlay(title, detail = '') {
   show('courtOverlay');
 }
 
+function showRoomCode(code = '') {
+  text('roomCode', code);
+  show('roomCodeDisplay', !!code);
+  show('createRoom', !code);
+  show('joinRoom', !code);
+}
+
 function lobby() {
   phase = 'lobby';
   side = null;
@@ -124,6 +131,8 @@ function lobby() {
   text('notice', '');
   show('play');
   show('friendsPanel');
+  show('roomPanel');
+  showRoomCode();
   $('play').disabled = net.ws?.readyState !== 1;
   show('leave', false);
   show('rematch', false);
@@ -176,6 +185,7 @@ function handle(m) {
       screen('appScreen');
       show('play', false);
       show('friendsPanel', false);
+      show('roomPanel', false);
       show('rematch', false);
       show('leave');
       text('headline', 'Match');
@@ -184,6 +194,17 @@ function handle(m) {
       text('rightName', opponent);
       text('notice', '');
       overlay('Get ready');
+      break;
+
+    case 'room_waiting':
+      phase = 'room_waiting';
+      $('roomPanel').open = true;
+      showRoomCode(m.code);
+      show('play', false);
+      show('friendsPanel', false);
+      show('leave');
+      text('notice', '');
+      overlay('Waiting for a player…');
       break;
 
     case 'state': {
@@ -392,6 +413,11 @@ $('logout').onclick = async () => {
 $('play').onclick = () => { net.send('join'); };
 $('leave').onclick = () => { resetKeys(); net.send('leave'); };
 $('rematch').onclick = () => { net.send('rematch'); $('rematch').disabled = true; };
+$('createRoom').onclick = () => { net.send('room_create'); };
+$('joinRoom').onsubmit = event => {
+  event.preventDefault();
+  net.send('room_join', {code: $('roomCodeInput').value});
+};
 
 async function connectLobby() {
   lobby();

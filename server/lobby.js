@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {Room} from './room.js';
 import {send} from './protocol.js';
 import {Friends} from './friends.js';
+import {RoomCodes} from './room-codes.js';
 
 export class Lobby {
   constructor(options, db) {
@@ -10,6 +11,7 @@ export class Lobby {
     this.queue = [];
     this.rooms = new Map();
     this.friends = new Friends(db, this);
+    this.roomCodes = new RoomCodes(this);
   }
 
   connect(user, ws, sid) {
@@ -32,7 +34,7 @@ export class Lobby {
   }
 
   canStartMatch(player) {
-    return this.isOnline(player) && !player.room;
+    return this.isOnline(player) && !player.room && !player.waitingRoom;
   }
 
   startMatch(left, right) {
@@ -65,6 +67,7 @@ export class Lobby {
 
   leave(player, reason = 'leave') {
     this.dequeue(player);
+    this.roomCodes.cancel(player);
     if (player.room) {
       const room = player.room;
       room.forfeit(player.side, reason);
@@ -80,6 +83,7 @@ export class Lobby {
 
   disconnect(player, permanent = false) {
     this.dequeue(player);
+    this.roomCodes.cancel(player);
     player.ws = null;
     this.friends.cancelInvitations(player);
     if (permanent) {

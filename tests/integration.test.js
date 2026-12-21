@@ -89,3 +89,55 @@ test('saved friends report presence and a match starts only with the recipientâ€
   await a.connect();
   assert.deepEqual((await a.wait('friend_list')).friends, [{username: 'Bob', presence: 'offline'}]);
 });
+
+test('room codes are case-insensitive, single-use, cancellable, and independent of public matches', async t => {
+  const {url, r} = await setup(t);
+  const players = [];
+  for (const name of ['Host', 'Guest', 'Alpha', 'Bravo']) {
+    players.push(await (await new Client(url).register(name)).connect());
+  }
+  const [host, guest, a, b] = players;
+
+  host.send('room_create');
+  const {code} = await host.wait('room_waiting');
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
+  host.send('room_create');
+  assert.equal((await host.wait('room_waiting')).code, code);
+  host.send('room_join', {code});
+  await host.wait('error', message => message.code === 'ROOM_CODE');
+  assert.equal(r.lobby.rooms.size, 0);
+
+  a.send('join');
+  b.send('join');
+  const [ma, mb] = await Promise.all([a.wait('matched'), b.wait('matched')]);
+  assert.equal(ma.roomId, mb.roomId);
+
+  guest.send('room_join', {code: code.toLowerCase()});
+  const [mh, mg] = await Promise.all([host.wait('matched'), guest.wait('matched')]);
+  assert.equal(mh.roomId, mg.roomId);
+  assert.notEqual(mh.roomId, ma.roomId);
+  assert.equal(r.lobby.rooms.size, 2);
+  assert.equal(r.lobby.roomCodes.waiting.has(code), false);
+
+  host.send('leave');
+  guest.send('leave');
+  await Promise.all([host.wait('lobby'), guest.wait('lobby')]);
+  guest.send('room_join', {code});
+  assert.match((await guest.wait('error')).message, /invalid or expired/);
+
+  host.send('room_create');
+  const canceled = await host.wait('room_waiting');
+  host.send('leave');
+  await host.wait('lobby');
+  guest.send('room_join', {code: canceled.code});
+  assert.match((await guest.wait('error')).message, /invalid or expired/);
+
+  host.send('room_create');
+  const expired = await host.wait('room_waiting');
+  r.lobby.roomCodes.waiting.get(expired.code).expiresAt = Date.now() - 1;
+  guest.send('room_join', {code: expired.code});
+  await host.wait('lobby');
+  assert.match((await host.wait('error')).message, /expired/);
+  assert.match((await guest.wait('error')).message, /invalid or expired/);
+  assert.deepEqual([...r.lobby.rooms.keys()], [ma.roomId]);
+});

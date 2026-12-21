@@ -144,6 +144,18 @@
             <ul id="friendInvites" class="lobby-list" aria-label="Match invitations"></ul>
             <ul id="friendList" class="lobby-list" aria-label="Saved friends"></ul>
           </details>
+          <details id="roomPanel" class="rules-card lobby-panel">
+            <summary>Room code</summary>
+            <button id="createRoom" class="secondary" type="button">Create room</button>
+            <form id="joinRoom">
+              <label for="roomCodeInput">Join with a code</label>
+              <div class="input-wrap">
+                <input id="roomCodeInput" minlength="8" maxlength="8" pattern="[A-HJ-NP-Za-hj-np-z2-9]{8}" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+              </div>
+              <button class="secondary" type="submit">Join room</button>
+            </form>
+            <p id="roomCodeDisplay" class="lobby-feedback" role="status" hidden>Share code <strong id="roomCode"></strong></p>
+          </details>
         </aside>
       </div>
     </section>

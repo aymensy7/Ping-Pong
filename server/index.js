@@ -34,7 +34,9 @@ export async function createApp(options={}){
    try{const m=parse(raw,binary);switch(m.t){case'join':lobby.join(p);break;
     case'friend_add':lobby.friends.add(p,m.username);break;
     case'friend_invite':lobby.friends.invite(p,m.username);break;
-    case'friend_answer':lobby.friends.answer(p,m.id,m.accept);break;case'input':if(p.room&&p.room.game.status==='playing')p.room.game.input(p.side,m.dir,m.seq);break;case'leave':lobby.leave(p);break;case'rematch':p.room?.rematch(p);break;case'ping':send(ws,'pong',{ts:m.ts});break;case'ready':break;}}
+    case'friend_answer':lobby.friends.answer(p,m.id,m.accept);break;
+    case'room_create':lobby.roomCodes.create(p);break;
+    case'room_join':lobby.roomCodes.join(p,m.code);break;case'input':if(p.room&&p.room.game.status==='playing')p.room.game.input(p.side,m.dir,m.seq);break;case'leave':lobby.leave(p);break;case'rematch':p.room?.rematch(p);break;case'ping':send(ws,'pong',{ts:m.ts});break;case'ready':break;}}
    catch{send(ws,'error',{code:'PROTOCOL',message:'Invalid message.'});}
   });
   ws.on('close',()=>{clearTimeout(expiry);if(p.ws===ws)lobby.disconnect(p);});
